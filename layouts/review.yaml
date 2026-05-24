@@ -1,0 +1,12 @@
+# Review layout: diff, shell, notes.
+session: review
+windows:
+  - name: diff
+    panes: 1
+    command: "git diff --stat"
+  - name: shell
+    panes: 2
+    command: ""
+  - name: notes
+    panes: 1
+    command: "less README.md"

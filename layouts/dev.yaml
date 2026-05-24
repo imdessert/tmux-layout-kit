@@ -1,0 +1,12 @@
+# Development layout: editor, tests, logs.
+session: dev
+windows:
+  - name: editor
+    panes: 2
+    command: "${EDITOR:-vi}"
+  - name: tests
+    panes: 1
+    command: "bash tests/run-tests.sh"
+  - name: logs
+    panes: 2
+    command: "tail -f /tmp/dev.log"
