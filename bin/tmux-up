@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# tmux-up: bootstrap tmux sessions from versioned layout files.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LAYOUT_DIR="${TMUX_UP_LAYOUTS:-$ROOT/layouts}"
+DRY_RUN=0
+LIST=0
+NAME=""
+
+usage() {
+  cat <<'EOF'
+usage: tmux-up [--list] [--dry-run] [--layouts DIR] <layout>
+
+  --list         print the available layout names
+  --dry-run      print tmux commands without running them
+  --layouts DIR  override the layout directory
+EOF
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --list) LIST=1 ;;
+    --dry-run) DRY_RUN=1 ;;
+    --layouts) shift; LAYOUT_DIR="${1:-}" ;;
+    -h|--help) usage; exit 0 ;;
+    -*) echo "tmux-up: unknown flag $1" >&2; usage >&2; exit 2 ;;
+    *) NAME="$1" ;;
+  esac
+  shift
+done
+
+if [ "$LIST" -eq 1 ]; then
+  find "$LAYOUT_DIR" -maxdepth 1 -name '*.yaml' -print | sort | sed 's#.*/##; s#\.yaml$##'
+  exit 0
+fi
+
+if [ -z "$NAME" ]; then
+  usage >&2
+  exit 2
+fi
+
+LAYOUT_FILE="$LAYOUT_DIR/$NAME.yaml"
+if [ ! -f "$LAYOUT_FILE" ]; then
+  echo "tmux-up: no layout named $NAME in $LAYOUT_DIR" >&2
+  exit 3
+fi
+
+run() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '%s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+PARSED="$(python3 "$ROOT/lib/yaml_lite.py" "$LAYOUT_FILE")"
+SESSION="$(printf '%s\n' "$PARSED" | awk -F'\t' '$1 == "session" { print $2 }')"
+if [ -z "$SESSION" ]; then
+  echo "tmux-up: layout $NAME has no session name" >&2
+  exit 1
+fi
+
+if tmux has-session -t "$SESSION" 2>/dev/null; then
+  echo "tmux-up: session $SESSION already exists" >&2
+  exit 4
+fi
+
+first=1
+while IFS=$'\t' read -r kind win panes cmd; do
+  [ "$kind" = "window" ] || continue
+  if [ "$first" -eq 1 ]; then
+    run tmux new-session -d -s "$SESSION" -n "$win"
+    first=0
+  else
+    run tmux new-window -t "$SESSION" -n "$win"
+  fi
+  i=1
+  while [ "$i" -lt "${panes:-1}" ]; do
+    run tmux split-window -t "$SESSION:$win"
+    i=$((i + 1))
+  done
+  if [ -n "${cmd:-}" ]; then
+    run tmux send-keys -t "$SESSION:$win" "$cmd" C-m
+  fi
+done <<< "$PARSED"
+
+run tmux select-window -t "$SESSION:1"
+echo "tmux-up: session $SESSION ready (layout $NAME)"
