@@ -31,11 +31,14 @@ bin/tmux-up dev
 
 `--dry-run` prints the tmux commands instead of running them, which helps
 when you are still learning what `new-session` and `split-window` do.
+Set `TMUX_UP_LAYOUTS` to point at a different layout directory.
 
 ## Caveats
 
 - The script does not attach; run `tmux attach -t dev` yourself.
 - An existing session is left alone and the script exits with status 4.
+- A missing layout file exits with status 3 and prints the directory it
+  searched, which is the usual fix when a layout name is mistyped.
 - Layouts use a tiny YAML subset reader in `lib/yaml_lite.py`, so anchors,
   flow maps, and multi-line strings are not supported.
 - Commands are typed into panes, not executed in a subshell, so quoting
