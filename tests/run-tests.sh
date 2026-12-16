@@ -52,6 +52,11 @@ check_cli() {
   else
     fail "dry run prints new-session"
   fi
+  if bin/tmux-up --dry-run review | grep -q 'split-window'; then
+    pass "dry run prints split-window"
+  else
+    fail "dry run prints split-window"
+  fi
   set +e
   bin/tmux-up missing >/dev/null 2>&1
   status=$?
